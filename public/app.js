@@ -19,9 +19,14 @@ provider.setCustomParameters({ prompt: "select_account" });
 const DEFAULT_CATS = {
   d: ["Moradia", "Alimentação", "Transporte", "Saúde", "Lazer", "Educação", "Contas", "Compras", "Outros"],
   r: ["Salário", "Freelance", "Investimentos", "Outros"],
+  i: ["Simples Nacional (DAS)", "ISS", "ICMS", "INSS", "IRPF", "IRPJ / CSLL", "PIS / COFINS", "IPTU", "IPVA", "Outros"],
 };
 const FIXA = "Outros"; // categoria de reserva: não pode ser renomeada nem excluída
 let CATS = structuredClone(DEFAULT_CATS);
+const TIPOS = ["d", "r", "i"];
+const TIPO_NOME = { d: "despesa", r: "receita", i: "imposto" };
+const sign = (t) => (t === "r" ? "+ " : "− ");
+const signed = (x) => (x.t === "r" ? x.v : -x.v);
 const $ = (id) => document.getElementById(id);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -82,8 +87,8 @@ function startData() {
     S.bud = data.bud || {};
     const c = data.cats;
     const okList = (a) => Array.isArray(a) && a.every((x) => typeof x === "string");
-    CATS = c && okList(c.d) && okList(c.r) ? { d: [...c.d], r: [...c.r] } : structuredClone(DEFAULT_CATS);
-    for (const t of ["d", "r"]) { CATS[t] = CATS[t].filter((x) => x !== FIXA); CATS[t].push(FIXA); }
+    CATS = {}; for (const t of TIPOS) CATS[t] = c && okList(c[t]) ? [...c[t]] : [...DEFAULT_CATS[t]];
+    for (const t of TIPOS) { CATS[t] = CATS[t].filter((x) => x !== FIXA); CATS[t].push(FIXA); }
     aiModel = null; setType(type); render(); if ($("cdlg").open) renderCatList();
   }));
 }
@@ -121,7 +126,7 @@ async function getModel() {
   if (aiModel) return aiModel;
   const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import(FB + "firebase-ai.js");
   const ai = getAI(app, { backend: new GoogleAIBackend() });
-  const allCats = [...new Set([...CATS.d, ...CATS.r])];
+  const allCats = [...new Set([...CATS.d, ...CATS.r, ...CATS.i])];
   aiModel = getGenerativeModel(ai, {
     model: MODEL,
     systemInstruction:
@@ -130,8 +135,8 @@ async function getModel() {
       "valor: o TOTAL efetivamente pago ou recebido, em reais, como número (ex.: 1234.56), nunca subtotal, troco ou tributos. " +
       "data: a data da transação no formato AAAA-MM-DD; se o ano não aparecer, use o ano mais provável. " +
       "descricao: nome curto e legível do estabelecimento ou da pessoa recebedora/pagadora (até 60 caracteres), sem CNPJ, CPF ou códigos. " +
-      "tipo: 'd' quando o dono do comprovante pagou; 'r' quando recebeu (ex.: Pix recebido). " +
-      "categoria: escolha a mais adequada da lista; para receitas use Salário, Freelance, Investimentos ou Outros. " +
+      "tipo: 'i' quando for pagamento de imposto, taxa ou tributo (DAS, DARF, GPS/INSS, guia de ISS ou ICMS, IPTU, IPVA, IR); 'd' quando o dono do comprovante pagou outra coisa; 'r' quando recebeu (ex.: Pix recebido). " +
+      "categoria: escolha a mais adequada da lista, coerente com o tipo (despesas: " + CATS.d.join(", ") + "; receitas: " + CATS.r.join(", ") + "; impostos: " + CATS.i.join(", ") + "). " +
       "Nunca invente valores: se algo não estiver legível, marque legivel=false e explique em observacao.",
     generationConfig: {
       temperature: 0,
@@ -139,7 +144,7 @@ async function getModel() {
       responseSchema: Schema.object({
         properties: {
           legivel: Schema.boolean(),
-          tipo: Schema.enumString({ enum: ["d", "r"] }),
+          tipo: Schema.enumString({ enum: ["d", "r", "i"] }),
           valor: Schema.number(),
           data: Schema.string(),
           descricao: Schema.string(),
@@ -181,7 +186,7 @@ $("ocrfile").addEventListener("change", async (e) => {
     const r = JSON.parse(res.response.text());
     if (!r.legivel || !(r.valor > 0)) { ocrStatus("Não consegui ler o comprovante" + (r.observacao ? ": " + r.observacao : ".") + " Tente uma foto mais nítida e reta.", "err"); return; }
     resetForm();
-    const t = r.tipo === "r" ? "r" : "d"; setType(t);
+    const t = TIPOS.includes(r.tipo) ? r.tipo : "d"; setType(t);
     $("fdesc").value = String(r.descricao || "").slice(0, 80);
     $("fval").value = Number(r.valor).toFixed(2).replace(".", ",");
     if (CATS[t].includes(r.categoria)) $("fcat").value = r.categoria;
@@ -201,7 +206,7 @@ $("ocrfile").addEventListener("change", async (e) => {
 let ctype = "d";
 const putCats = () => setDoc(doc(fs, "users", uid), { cats: CATS }, { merge: true });
 function renderCatList() {
-  $("cdD").setAttribute("aria-pressed", ctype === "d"); $("cdR").setAttribute("aria-pressed", ctype === "r");
+  $("cdD").setAttribute("aria-pressed", ctype === "d"); $("cdR").setAttribute("aria-pressed", ctype === "r"); $("cdI").setAttribute("aria-pressed", ctype === "i");
   const used = {}; S.tx.forEach((x) => { if (x.t === ctype) used[x.cat] = (used[x.cat] || 0) + 1; });
   $("clist").innerHTML = CATS[ctype].map((c, i) => c === FIXA
     ? `<li><span class="cname">${esc(c)}</span><span class="lbl">${used[c] || 0} lanç. · fixa</span></li>`
@@ -229,6 +234,7 @@ $("catsbtn").onclick = () => { ctype = type; catErr(""); $("cnew").value = ""; r
 $("cclose").onclick = () => $("cdlg").close();
 $("cdD").onclick = () => { ctype = "d"; catErr(""); renderCatList(); };
 $("cdR").onclick = () => { ctype = "r"; catErr(""); renderCatList(); };
+$("cdI").onclick = () => { ctype = "i"; catErr(""); renderCatList(); };
 $("cadd").onclick = async () => {
   const n = validName($("cnew").value, -1); if (!n) return;
   CATS[ctype].splice(CATS[ctype].length - 1, 0, n); // entra antes de "Outros"
@@ -306,19 +312,20 @@ function renderRel() {
   document.querySelectorAll(".rcus").forEach((e) => (e.hidden = $("rper").value !== "c"));
   const inP = S.tx.filter((x) => x.d >= a && x.d <= b);
   relRows = inP.filter((x) => (!tp || x.t === tp) && (!ct || x.cat === ct)).sort((p, q) => q.d.localeCompare(p.d));
-  const R = sum(relRows, "r"), D = sum(relRows, "d"), Sd = R - D;
+  const R = sum(relRows, "r"), D = sum(relRows, "d"), I = sum(relRows, "i"), Sd = R - D - I;
   const months = []; for (let k = a.slice(0, 7); k <= b.slice(0, 7); k = addM(k, 1)) months.push(k);
-  $("rlabel").textContent = fmtD(a) + " a " + fmtD(b) + (tp ? " · " + (tp === "d" ? "só despesas" : "só receitas") : "") + (ct ? " · " + ct : "");
-  $("kR").textContent = brl.format(R); $("kD").textContent = brl.format(D);
+  $("rlabel").textContent = fmtD(a) + " a " + fmtD(b) + (tp ? " · só " + TIPO_NOME[tp] + "s" : "") + (ct ? " · " + ct : "");
+  $("kR").textContent = brl.format(R); $("kD").textContent = brl.format(D); $("kI").textContent = brl.format(I);
   $("kS").textContent = brl.format(Sd); $("kS").className = "num " + (Sd < 0 ? "neg" : "pos");
   $("kM").textContent = brl.format(months.length ? D / months.length : 0); $("kN").textContent = relRows.length;
   $("rcD").innerHTML = catBars(relRows.filter((x) => x.t === "d"), D);
   $("rcR").innerHTML = catBars(relRows.filter((x) => x.t === "r"), R);
-  let tr = 0, td = 0;
-  $("rmon").innerHTML = months.map((k) => { const l = relRows.filter((x) => x.d.slice(0, 7) === k), r = sum(l, "r"), d = sum(l, "d"); tr += r; td += d;
-    return `<tr><td>${esc(mName(k))}</td><td class="v num">${brl.format(r)}</td><td class="v num">${brl.format(d)}</td><td class="v num ${r - d < 0 ? "neg" : "pos"}">${brl.format(r - d)}</td></tr>`; }).join("")
-    + (months.length > 1 ? `<tr class="tot"><td><b>Total</b></td><td class="v num"><b>${brl.format(tr)}</b></td><td class="v num"><b>${brl.format(td)}</b></td><td class="v num ${tr - td < 0 ? "neg" : "pos"}"><b>${brl.format(tr - td)}</b></td></tr>` : "");
-  $("rlist").innerHTML = relRows.map((x) => `<tr><td class="num">${fmtD(x.d)}</td><td>${esc(x.desc)}</td><td>${esc(x.cat)}</td><td class="v num ${x.t}">${x.t === "d" ? "− " : "+ "}${brl.format(x.v)}</td></tr>`).join("");
+  $("rcI").innerHTML = catBars(relRows.filter((x) => x.t === "i"), I);
+  let tr = 0, td = 0, ti = 0;
+  $("rmon").innerHTML = months.map((k) => { const l = relRows.filter((x) => x.d.slice(0, 7) === k), r = sum(l, "r"), d = sum(l, "d"), i = sum(l, "i"); tr += r; td += d; ti += i;
+    return `<tr><td>${esc(mName(k))}</td><td class="v num">${brl.format(r)}</td><td class="v num">${brl.format(d)}</td><td class="v num">${brl.format(i)}</td><td class="v num ${r - d - i < 0 ? "neg" : "pos"}">${brl.format(r - d - i)}</td></tr>`; }).join("")
+    + (months.length > 1 ? `<tr class="tot"><td><b>Total</b></td><td class="v num"><b>${brl.format(tr)}</b></td><td class="v num"><b>${brl.format(td)}</b></td><td class="v num"><b>${brl.format(ti)}</b></td><td class="v num ${tr - td - ti < 0 ? "neg" : "pos"}"><b>${brl.format(tr - td - ti)}</b></td></tr>` : "");
+  $("rlist").innerHTML = relRows.map((x) => `<tr><td class="num">${fmtD(x.d)}</td><td>${esc(x.desc)}</td><td>${esc(x.cat)}</td><td class="v num ${x.t}">${sign(x.t)}${brl.format(x.v)}</td></tr>`).join("");
   $("rempty").hidden = relRows.length > 0;
 }
 let relCat = "";
@@ -327,7 +334,7 @@ $("rcat").addEventListener("change", () => { relCat = $("rcat").value; renderRel
 $("rprint").onclick = () => window.print();
 $("rcsv").onclick = async () => {
   const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-  const txt = "data;tipo;descricao;categoria;valor\n" + [...relRows].reverse().map((x) => [x.d, x.t === "d" ? "despesa" : "receita", q(x.desc), q(x.cat), (x.t === "d" ? -x.v : x.v).toFixed(2).replace(".", ",")].join(";")).join("\n");
+  const txt = "data;tipo;descricao;categoria;valor\n" + [...relRows].reverse().map((x) => [x.d, TIPO_NOME[x.t], q(x.desc), q(x.cat), signed(x).toFixed(2).replace(".", ",")].join(";")).join("\n");
   try { await navigator.clipboard.writeText(txt); toast("CSV do período copiado (" + relRows.length + " lançamentos)", null); } catch { toast("Não foi possível copiar", null); }
 };
 // Rótulos das colunas nas tabelas empilhadas do celular
@@ -339,13 +346,13 @@ function render() {
   renderRel();
   $("mlabel").textContent = mName(m);
   const mt = S.tx.filter((x) => x.d.slice(0, 7) === m);
-  const r = sum(mt, "r"), d = sum(mt, "d"), s = r - d;
+  const r = sum(mt, "r"), d = sum(mt, "d"), im = sum(mt, "i"), s = r - d - im;
   $("saldo").textContent = brl.format(s); $("saldo").style.color = s < 0 ? "var(--neg)" : "";
-  const pm = S.tx.filter((x) => x.d.slice(0, 7) === addM(m, -1)); const ps = sum(pm, "r") - sum(pm, "d");
+  const pm = S.tx.filter((x) => x.d.slice(0, 7) === addM(m, -1)); const ps = sum(pm, "r") - sum(pm, "d") - sum(pm, "i");
   $("delta").textContent = pm.length ? (s >= ps ? "▲ " : "▼ ") + brl.format(Math.abs(s - ps)) + " em relação a " + mName(addM(m, -1), 1) : "";
-  $("rec").textContent = brl.format(r); $("des").textContent = brl.format(d);
+  $("rec").textContent = brl.format(r); $("des").textContent = brl.format(d); $("imp").textContent = brl.format(im);
   $("taxa").textContent = r ? Math.round((s / r) * 100) + "%" : "—";
-  const upTo = S.tx.filter((x) => x.d.slice(0, 7) <= m); $("acum").textContent = brl.format(sum(upTo, "r") - sum(upTo, "d"));
+  const upTo = S.tx.filter((x) => x.d.slice(0, 7) <= m); $("acum").textContent = brl.format(sum(upTo, "r") - sum(upTo, "d") - sum(upTo, "i"));
   drawChart();
 
   const byC = {}; mt.filter((x) => x.t === "d").forEach((x) => (byC[x.cat] = (byC[x.cat] || 0) + x.v));
@@ -359,7 +366,7 @@ function render() {
 
   const q = $("q").value.trim().toLowerCase(), ft = $("ft").value;
   const rows = mt.filter((x) => (!ft || x.t === ft) && (!q || x.desc.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q))).sort((a, b) => b.d.localeCompare(a.d));
-  $("list").innerHTML = rows.map((x) => `<tr><td class="num">${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}</td><td>${esc(x.desc)}</td><td>${esc(x.cat)}</td><td class="v num ${x.t === "r" ? "r" : "d"}">${x.t === "d" ? "− " : "+ "}${brl.format(x.v)}</td><td class="a"><button data-e="${esc(x.id)}">Editar</button> <button data-x="${esc(x.id)}">Excluir</button></td></tr>`).join("");
+  $("list").innerHTML = rows.map((x) => `<tr><td class="num">${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}</td><td>${esc(x.desc)}</td><td>${esc(x.cat)}</td><td class="v num ${x.t}">${sign(x.t)}${brl.format(x.v)}</td><td class="a"><button data-e="${esc(x.id)}">Editar</button> <button data-x="${esc(x.id)}">Excluir</button></td></tr>`).join("");
   $("empty").hidden = rows.length > 0;
   $("empty").textContent = S.tx.length ? "Nenhum lançamento neste mês." : "Nenhum lançamento ainda. Use o formulário acima para registrar o primeiro.";
 }
@@ -368,17 +375,18 @@ const svg = $("chart");
 function drawChart() {
   const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
   const ms = [...Array(6)].map((_, i) => addM(m, i - 5));
-  const data = ms.map((k) => { const l = S.tx.filter((x) => x.d.slice(0, 7) === k); return { k, r: sum(l, "r"), d: sum(l, "d") }; });
-  const max = Math.max(1, ...data.map((x) => Math.max(x.r, x.d))) * 1.12;
-  const L = W < 520 ? 8 : 56, B = 28, T = 8, gw = (W - L - 4) / 6, bw = Math.min(28, gw * 0.3);
+  const data = ms.map((k) => { const l = S.tx.filter((x) => x.d.slice(0, 7) === k); return { k, r: sum(l, "r"), d: sum(l, "d"), i: sum(l, "i") }; });
+  const max = Math.max(1, ...data.map((x) => Math.max(x.r, x.d, x.i))) * 1.12;
+  const L = W < 520 ? 8 : 56, B = 28, T = 8, gw = (W - L - 4) / 6, bw = Math.min(22, gw * 0.24);
   const y = (v) => T + (H - T - B) * (1 - v / max);
   const step = max > 20000 ? 5000 : max > 8000 ? 2000 : max > 3000 ? 1000 : 500;
   let g = "";
   if (W >= 520) for (let v = 0; v < max; v += step) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${v >= 1000 ? v / 1000 + " mil" : v}</text>`;
   data.forEach((x, i) => {
     const cx = L + gw * i + gw / 2, cur = x.k === m;
-    g += `<rect x="${cx - bw - 2}" y="${y(x.r)}" width="${bw}" height="${Math.max(0, H - B - y(x.r))}" fill="var(--teal)" opacity="${cur ? 1 : 0.55}" rx="2"><title>Receitas ${brl.format(x.r)}</title></rect>`;
-    g += `<rect x="${cx + 2}" y="${y(x.d)}" width="${bw}" height="${Math.max(0, H - B - y(x.d))}" fill="var(--ink)" opacity="${cur ? 1 : 0.45}" rx="2"><title>Despesas ${brl.format(x.d)}</title></rect>`;
+    g += `<rect x="${cx - bw * 1.5 - 3}" y="${y(x.r)}" width="${bw}" height="${Math.max(0, H - B - y(x.r))}" fill="var(--teal)" opacity="${cur ? 1 : 0.55}" rx="2"><title>Receitas ${brl.format(x.r)}</title></rect>`;
+    g += `<rect x="${cx - bw / 2}" y="${y(x.d)}" width="${bw}" height="${Math.max(0, H - B - y(x.d))}" fill="var(--ink)" opacity="${cur ? 1 : 0.45}" rx="2"><title>Despesas ${brl.format(x.d)}</title></rect>`;
+    g += `<rect x="${cx + bw / 2 + 3}" y="${y(x.i)}" width="${bw}" height="${Math.max(0, H - B - y(x.i))}" fill="var(--tax)" opacity="${cur ? 1 : 0.55}" rx="2"><title>Impostos ${brl.format(x.i)}</title></rect>`;
     g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="13" fill="${cur ? "var(--ink)" : "var(--mute)"}" font-weight="${cur ? 600 : 400}">${esc(mName(x.k, 1))}</text>`;
   });
   g += `<line x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--mute)"/>`;
@@ -388,14 +396,14 @@ const ro = new ResizeObserver(drawChart); ro.observe(svg);
 
 /* ---------- Formulário e ações ---------- */
 function setType(t) {
-  type = t; $("tD").setAttribute("aria-pressed", t === "d"); $("tR").setAttribute("aria-pressed", t === "r");
+  type = t; $("tD").setAttribute("aria-pressed", t === "d"); $("tR").setAttribute("aria-pressed", t === "r"); $("tI").setAttribute("aria-pressed", t === "i");
   const cur = $("fcat").value; $("fcat").innerHTML = CATS[t].map((c) => `<option>${esc(c)}</option>`).join(""); if (CATS[t].includes(cur)) $("fcat").value = cur;
 }
 function resetForm() {
   editing = null; $("f").reset(); $("fdata").value = m === today().slice(0, 7) ? today() : m + "-01";
   $("ftitle").textContent = "Novo lançamento"; $("fsub").textContent = "Adicionar"; $("fcancel").hidden = true;
 }
-$("tD").onclick = () => setType("d"); $("tR").onclick = () => setType("r");
+$("tD").onclick = () => setType("d"); $("tR").onclick = () => setType("r"); $("tI").onclick = () => setType("i");
 $("fcancel").onclick = resetForm;
 $("fval").oninput = () => $("fval").setCustomValidity("");
 $("f").addEventListener("submit", (e) => {
@@ -436,7 +444,7 @@ $("q").oninput = render; $("ft").onchange = render;
 $("csv").onclick = async () => {
   const rows = S.tx.filter((x) => x.d.slice(0, 7) === m).sort((a, b) => a.d.localeCompare(b.d));
   const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-  const txt = "data;tipo;descricao;categoria;valor\n" + rows.map((x) => [x.d, x.t === "d" ? "despesa" : "receita", q(x.desc), q(x.cat), (x.t === "d" ? -x.v : x.v).toFixed(2).replace(".", ",")].join(";")).join("\n");
+  const txt = "data;tipo;descricao;categoria;valor\n" + rows.map((x) => [x.d, TIPO_NOME[x.t], q(x.desc), q(x.cat), signed(x).toFixed(2).replace(".", ",")].join(";")).join("\n");
   try { await navigator.clipboard.writeText(txt); toast("CSV do mês copiado", null); } catch { toast("Não foi possível copiar", null); }
 };
 

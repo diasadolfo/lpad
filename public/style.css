@@ -3,7 +3,7 @@
    PICTURE: saldo do mês em tipo grande + gráfico de barras dos últimos 6 meses.
    COLOUR and TYPE: branco, tinta #14161a, um azul profundo #1d4e89; Libre Caslon + Inter.
    LAYOUT: título e mês no topo; saldo + gráfico; lançar; categorias e orçamento; extrato. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0c121a);--ink:light-dark(#14161a,#e8ecec);--mute:light-dark(#5d636b,#9aa5a8);--rule:light-dark(#e2e4e7,#22302f);--teal:light-dark(#1d4e89,#7fb0e8);--soft:light-dark(#edf3fa,#121c2a);--neg:light-dark(#a33a2a,#f08b78);--card:light-dark(#fafbfb,#111c1e)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c121a);--ink:light-dark(#14161a,#e8ecec);--mute:light-dark(#5d636b,#9aa5a8);--rule:light-dark(#e2e4e7,#22302f);--teal:light-dark(#1d4e89,#7fb0e8);--soft:light-dark(#edf3fa,#121c2a);--neg:light-dark(#a33a2a,#f08b78);--card:light-dark(#fafbfb,#111c1e);--tax:light-dark(#a86512,#e3a85c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -109,3 +109,8 @@ body:not(.in) .tabs{display:none}
 .pos{color:var(--teal)}.neg{color:var(--neg)}
 .rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.rhead h3{margin-bottom:0}
 @media print{.tabs,#sTop,.v-main,.rctl,.rhead .fbtns,footer,.toast{display:none!important}#rel{display:block!important}body{background:#fff;color:#000}.kpis div{border-color:#999}}
+
+/* Impostos */
+td.v.i{color:var(--tax)}
+.seg{flex-wrap:nowrap}.seg button{flex:1;min-width:0;padding:0 10px}
+.rtwo{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important}

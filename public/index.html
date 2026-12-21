@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="LPAD">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -45,12 +45,13 @@
       <div class="figs">
         <div><span>Receitas</span><b class="num" id="rec"></b></div>
         <div><span>Despesas</span><b class="num" id="des"></b></div>
+        <div><span>Impostos</span><b class="num" id="imp"></b></div>
         <div><span>Taxa de poupança</span><b class="num" id="taxa"></b></div>
         <div><span>Saldo acumulado</span><b class="num" id="acum"></b></div>
       </div>
     </div>
     <div>
-      <div class="legend"><span><i style="background:var(--teal)"></i>Receitas</span><span><i style="background:var(--ink)"></i>Despesas</span><span>últimos 6 meses</span></div>
+      <div class="legend"><span><i style="background:var(--teal)"></i>Receitas</span><span><i style="background:var(--ink)"></i>Despesas</span><span><i style="background:var(--tax)"></i>Impostos</span><span>últimos 6 meses</span></div>
       <div class="fig"><svg id="chart" role="img" aria-label="Receitas e despesas dos últimos 6 meses"></svg></div>
     </div>
   </div>
@@ -64,7 +65,7 @@
   </div>
   <p class="ocrmsg" id="ocrmsg" role="status" hidden></p>
   <form id="f" autocomplete="off">
-    <div class="seg" role="group" aria-label="Tipo"><button type="button" id="tD" aria-pressed="true">Despesa</button><button type="button" id="tR" aria-pressed="false">Receita</button></div>
+    <div class="seg" role="group" aria-label="Tipo"><button type="button" id="tD" aria-pressed="true">Despesa</button><button type="button" id="tR" aria-pressed="false">Receita</button><button type="button" id="tI" aria-pressed="false">Imposto</button></div>
     <label class="wide">Descrição<input id="fdesc" required maxlength="80" placeholder="Ex.: Supermercado"></label>
     <label>Valor (R$)<input id="fval" required inputmode="decimal" placeholder="0,00"></label>
     <label>Categoria<select id="fcat"></select></label>
@@ -84,7 +85,7 @@
     <h2>Extrato do mês</h2>
     <div class="tools">
       <input id="q" type="search" placeholder="Buscar descrição" aria-label="Buscar">
-      <select id="ft" aria-label="Filtrar tipo"><option value="">Todos</option><option value="d">Despesas</option><option value="r">Receitas</option></select>
+      <select id="ft" aria-label="Filtrar tipo"><option value="">Todos</option><option value="d">Despesas</option><option value="r">Receitas</option><option value="i">Impostos</option></select>
       <button id="csv">Copiar CSV</button>
     </div>
     <table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="v">Valor</th><th></th></tr></thead><tbody id="list"></tbody></table>
@@ -110,7 +111,7 @@
 </form></dialog>
 <dialog id="cdlg" aria-labelledby="ctit">
   <h2 id="ctit" style="font-size:24px;margin-bottom:12px">Categorias</h2>
-  <div class="seg" role="group" aria-label="Tipo"><button type="button" id="cdD" aria-pressed="true">Despesas</button><button type="button" id="cdR" aria-pressed="false">Receitas</button></div>
+  <div class="seg" role="group" aria-label="Tipo"><button type="button" id="cdD" aria-pressed="true">Despesas</button><button type="button" id="cdR" aria-pressed="false">Receitas</button><button type="button" id="cdI" aria-pressed="false">Impostos</button></div>
   <p class="lbl" style="margin:10px 0 4px">Toque no nome para renomear. Ao excluir, os lançamentos vão para “Outros”.</p>
   <ul id="clist" class="clist"></ul>
   <div class="cadd"><input id="cnew" maxlength="40" placeholder="Nova categoria" aria-label="Nova categoria"><button type="button" class="pri" id="cadd">Criar</button></div>
@@ -127,13 +128,14 @@
     </select></label>
     <label class="rcus" hidden>De<input type="date" id="rfrom"></label>
     <label class="rcus" hidden>Até<input type="date" id="rto"></label>
-    <label>Tipo<select id="rtype"><option value="">Despesas e receitas</option><option value="d">Só despesas</option><option value="r">Só receitas</option></select></label>
+    <label>Tipo<select id="rtype"><option value="">Tudo</option><option value="d">Só despesas</option><option value="r">Só receitas</option><option value="i">Só impostos</option></select></label>
     <label>Categoria<select id="rcat"><option value="">Todas</option></select></label>
   </div>
   <p class="lbl" id="rlabel"></p>
   <div class="kpis">
     <div><span>Receitas</span><b class="num" id="kR"></b></div>
     <div><span>Despesas</span><b class="num" id="kD"></b></div>
+    <div><span>Impostos</span><b class="num" id="kI"></b></div>
     <div><span>Saldo</span><b class="num" id="kS"></b></div>
     <div><span>Média de despesas/mês</span><b class="num" id="kM"></b></div>
     <div><span>Lançamentos</span><b class="num" id="kN"></b></div>
@@ -141,9 +143,10 @@
   <div class="two rtwo">
     <div><h3>Despesas por categoria</h3><div id="rcD"></div></div>
     <div><h3>Receitas por categoria</h3><div id="rcR"></div></div>
+    <div><h3>Impostos por categoria</h3><div id="rcI"></div></div>
   </div>
   <h3>Mês a mês</h3>
-  <div class="scroll"><table class="rtab"><thead><tr><th>Mês</th><th class="v">Receitas</th><th class="v">Despesas</th><th class="v">Saldo</th></tr></thead><tbody id="rmon"></tbody></table></div>
+  <div class="scroll"><table class="rtab"><thead><tr><th>Mês</th><th class="v">Receitas</th><th class="v">Despesas</th><th class="v">Impostos</th><th class="v">Saldo</th></tr></thead><tbody id="rmon"></tbody></table></div>
   <div class="rhead"><h3>Lançamentos do período</h3><div class="fbtns"><button id="rcsv">Copiar CSV</button><button id="rprint">Imprimir / PDF</button></div></div>
   <table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="v">Valor</th></tr></thead><tbody id="rlist"></tbody></table>
   <div class="empty" id="rempty" hidden>Nenhum lançamento no período.</div>
@@ -151,6 +154,6 @@
 
 <footer class="band"><div class="wrap" id="status"></div></footer>
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
