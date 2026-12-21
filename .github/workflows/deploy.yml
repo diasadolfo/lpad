@@ -34,8 +34,12 @@ jobs:
           if [ "$PROJECT" = "SEU-PROJETO" ]; then echo "::warning::Preencha o ID do projeto em .firebaserc."; exit 0; fi
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           node -e '
-            const fs=require("fs"); const t=fs.readFileSync(process.argv[1],"utf8"); let j;
-            try { j=JSON.parse(t) } catch(e) {
+            const fs=require("fs"); let t=fs.readFileSync(process.argv[1],"utf8"); let j;
+            // Tolera detalhes comuns ao copiar no celular: BOM, espaços e o "{" inicial faltando.
+            t=t.replace(/^\uFEFF/,"").trim();
+            if(!t.startsWith("{")){ console.log("Início da chave: código "+t.charCodeAt(0)); if(t.startsWith("\"")) t="{"+t; }
+            if(!t.endsWith("}") && t.endsWith("\"")) t=t+"}";
+            try { j=JSON.parse(t); fs.writeFileSync(process.argv[1], JSON.stringify(j)) } catch(e) {
               const smart=/[\u201c\u201d\u2018\u2019]/.test(t);
               console.log("::error::A chave salva no GitHub não é um JSON válido ("+t.length+" caracteres; começa com { "+t.trim().startsWith("{")+"; termina com } "+t.trim().endsWith("}")+"; aspas curvas "+smart+"). Copie de novo todo o arquivo .json.");
               process.exit(1) }
