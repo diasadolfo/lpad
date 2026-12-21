@@ -30,7 +30,7 @@ jobs:
       - name: Publicar app e regras do banco
         if: env.SA != ''
         run: |
-          PROJECT=$(node -p "require('./.firebaserc').projects.default")
+          PROJECT=$(node -p "JSON.parse(require('fs').readFileSync('.firebaserc','utf8')).projects.default")
           if [ "$PROJECT" = "SEU-PROJETO" ]; then echo "::warning::Preencha o ID do projeto em .firebaserc."; exit 0; fi
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
