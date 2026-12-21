@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="LPAD">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -27,7 +27,12 @@
   <button id="glogout" hidden>Sair e usar outra conta</button>
 </div>
 
-<section class="band"><div class="wrap">
+<nav class="tabs" id="tabs" aria-label="Seções">
+  <a href="#inicio" data-v="main"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Lançamentos</a>
+  <a href="#relatorio" data-v="rel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Relatório</a>
+</nav>
+
+<section class="band" id="sTop"><div class="wrap">
   <div class="top">
     <div><h1>LPAD</h1><div class="uchip"><img id="uphoto" alt="" hidden referrerpolicy="no-referrer"><span id="who"></span><span class="tag" id="role" hidden>administrador</span><button id="logout">Sair</button></div></div>
     <div class="mnav"><button id="prev" aria-label="Mês anterior">‹</button><b id="mlabel"></b><button id="next" aria-label="Próximo mês">›</button></div>
@@ -51,7 +56,7 @@
   </div>
 </div></section>
 
-<section class="band add"><div class="wrap">
+<section class="band add v-main"><div class="wrap">
   <div class="fhead">
     <h2 id="ftitle">Novo lançamento</h2>
     <button type="button" id="ocrbtn" class="ocr"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ler comprovante</button>
@@ -68,7 +73,7 @@
   </form>
 </div></section>
 
-<section class="band"><div class="wrap two">
+<section class="band v-main"><div class="wrap two">
   <div>
     <h2>Despesas por categoria</h2>
     <div class="lbl" style="margin-bottom:6px">Toque em “orçamento” para definir um limite mensal.</div>
@@ -87,7 +92,7 @@
   </div>
 </div></section>
 
-<section class="band adm" id="admin" hidden><div class="wrap">
+<section class="band adm v-main" id="admin" hidden><div class="wrap">
   <h2>Usuários autorizados</h2>
   <p class="lbl" style="margin-top:-6px">Só os e-mails desta lista conseguem entrar. Cada pessoa vê apenas os próprios lançamentos.</p>
   <form id="uf" autocomplete="off">
@@ -112,8 +117,40 @@
   <p class="cerr" id="cerr" role="alert" hidden></p>
   <div class="fbtns" style="justify-content:flex-end;margin-top:12px"><button type="button" id="cclose">Fechar</button></div>
 </dialog>
+<section class="band v-rel" id="rel" hidden><div class="wrap">
+  <h2 class="rtitle">Relatório</h2>
+  <div class="rctl">
+    <label>Período<select id="rper">
+      <option value="m0">Este mês</option><option value="m1">Mês anterior</option>
+      <option value="l3">Últimos 3 meses</option><option value="l6">Últimos 6 meses</option><option value="l12">Últimos 12 meses</option>
+      <option value="y0">Este ano</option><option value="y1">Ano passado</option><option value="all">Tudo</option><option value="c">Personalizado</option>
+    </select></label>
+    <label class="rcus" hidden>De<input type="date" id="rfrom"></label>
+    <label class="rcus" hidden>Até<input type="date" id="rto"></label>
+    <label>Tipo<select id="rtype"><option value="">Despesas e receitas</option><option value="d">Só despesas</option><option value="r">Só receitas</option></select></label>
+    <label>Categoria<select id="rcat"><option value="">Todas</option></select></label>
+  </div>
+  <p class="lbl" id="rlabel"></p>
+  <div class="kpis">
+    <div><span>Receitas</span><b class="num" id="kR"></b></div>
+    <div><span>Despesas</span><b class="num" id="kD"></b></div>
+    <div><span>Saldo</span><b class="num" id="kS"></b></div>
+    <div><span>Média de despesas/mês</span><b class="num" id="kM"></b></div>
+    <div><span>Lançamentos</span><b class="num" id="kN"></b></div>
+  </div>
+  <div class="two rtwo">
+    <div><h3>Despesas por categoria</h3><div id="rcD"></div></div>
+    <div><h3>Receitas por categoria</h3><div id="rcR"></div></div>
+  </div>
+  <h3>Mês a mês</h3>
+  <div class="scroll"><table class="rtab"><thead><tr><th>Mês</th><th class="v">Receitas</th><th class="v">Despesas</th><th class="v">Saldo</th></tr></thead><tbody id="rmon"></tbody></table></div>
+  <div class="rhead"><h3>Lançamentos do período</h3><div class="fbtns"><button id="rcsv">Copiar CSV</button><button id="rprint">Imprimir / PDF</button></div></div>
+  <table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="v">Valor</th></tr></thead><tbody id="rlist"></tbody></table>
+  <div class="empty" id="rempty" hidden>Nenhum lançamento no período.</div>
+</div></section>
+
 <footer class="band"><div class="wrap" id="status"></div></footer>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

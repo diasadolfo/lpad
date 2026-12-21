@@ -86,3 +86,26 @@ footer{color:var(--mute);font-size:13px;padding-top:0}
 .clist .cdel{min-height:40px;font-size:14px;padding:0 10px}
 .cadd{display:flex;gap:8px;margin-top:12px}.cadd input{flex:1}
 .cerr{color:var(--neg);margin:8px 0 0;font-size:14px}
+
+/* Abas */
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;justify-content:center;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--rule)}
+body:not(.in) .tabs{display:none}
+.tabs a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;color:var(--mute);text-decoration:none;font-weight:600}
+.tabs a[aria-current=page]{background:var(--soft);color:var(--teal)}
+@media(max-width:700px){.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;justify-content:space-around;border-top:1px solid var(--rule);border-bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}.tabs a{flex:1;justify-content:center;flex-direction:column;gap:2px;font-size:12px;padding:4px}body.in{padding-bottom:76px}.toast{bottom:88px}}
+/* Relatório */
+.rtitle{font-size:clamp(28px,5vw,40px);margin-bottom:16px}
+.rctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;align-items:end}
+.rctl label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.rctl label[hidden]{display:none}
+#rlabel{margin:12px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin:16px 0 28px}
+.kpis div{border:1px solid var(--rule);border-radius:10px;padding:12px 14px;display:grid;gap:4px;background:var(--card)}
+.kpis span{font-size:13px;color:var(--mute)}.kpis b{font-size:22px;font-weight:600}
+#rel h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:22px;margin:24px 0 10px}
+.rtwo{margin-bottom:8px}
+.rtab td,.rtab th{white-space:nowrap}.rtab td.v,.rtab th.v{text-align:right}
+.rtab tfoot td{font-weight:700;border-top:2px solid var(--rule)}
+.pos{color:var(--teal)}.neg{color:var(--neg)}
+.rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.rhead h3{margin-bottom:0}
+@media print{.tabs,#sTop,.v-main,.rctl,.rhead .fbtns,footer,.toast{display:none!important}#rel{display:block!important}body{background:#fff;color:#000}.kpis div{border-color:#999}}

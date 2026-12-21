@@ -63,10 +63,11 @@ onAuthStateChanged(auth, async (user) => {
   uid = user.uid; me = { email, role: acc.data().role };
   $("who").textContent = user.displayName || email;
   if (user.photoURL) { $("uphoto").src = user.photoURL; $("uphoto").hidden = false; }
-  $("role").hidden = me.role !== "admin"; $("admin").hidden = me.role !== "admin";
+  $("role").hidden = me.role !== "admin";
   startData();
   if (me.role === "admin") startAdmin();
   document.body.classList.add("in");
+  showView();
 });
 
 /* ---------- Dados do usuário (só ele lê e escreve) ---------- */
@@ -264,9 +265,78 @@ $("clist").addEventListener("click", async (e) => {
   setType(type); renderCatList();
 });
 
+/* ---------- Abas e relatório ---------- */
+let view = "main";
+function showView() {
+  view = location.hash === "#relatorio" ? "rel" : "main";
+  document.querySelectorAll(".v-main").forEach((e) => { if (e.id !== "admin") e.hidden = view !== "main"; });
+  $("admin").hidden = view !== "main" || !me || me.role !== "admin";
+  document.querySelectorAll("#sTop .hero, #sTop .mnav").forEach((e) => (e.style.display = view === "main" ? "" : "none"));
+  $("rel").hidden = view !== "rel";
+  document.querySelectorAll("#tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.v === view ? "page" : "false"));
+  if (view === "rel") renderRel(); else drawChart();
+}
+window.addEventListener("hashchange", () => { showView(); scrollTo(0, 0); });
+const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+function relRange() {
+  const t = new Date(), y = t.getFullYear(), mo = t.getMonth(), p = $("rper").value;
+  const first = (yy, mm) => ymd(new Date(yy, mm, 1)), last = (yy, mm) => ymd(new Date(yy, mm + 1, 0));
+  if (p === "m0") return [first(y, mo), last(y, mo)];
+  if (p === "m1") return [first(y, mo - 1), last(y, mo - 1)];
+  if (p[0] === "l") return [first(y, mo - (+p.slice(1)) + 1), last(y, mo)];
+  if (p === "y0") return [y + "-01-01", y + "-12-31"];
+  if (p === "y1") return [(y - 1) + "-01-01", (y - 1) + "-12-31"];
+  if (p === "all") { const ds = S.tx.map((x) => x.d).sort(); return [ds[0] || ymd(t), ds[ds.length - 1] || ymd(t)]; }
+  let a = $("rfrom").value || first(y, mo), b = $("rto").value || last(y, mo); if (a > b) [a, b] = [b, a]; return [a, b];
+}
+const fmtD = (s) => s.slice(8) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
+let relRows = [];
+function catBars(list, total) {
+  const by = {}; list.forEach((x) => (by[x.cat] = (by[x.cat] || 0) + x.v));
+  const ks = Object.keys(by).sort((a, b) => by[b] - by[a]);
+  if (!ks.length) return `<div class="empty">Nada no período.</div>`;
+  return ks.map((c) => { const p = total ? (by[c] / total) * 100 : 0;
+    return `<div class="cat"><div class="row"><span>${esc(c)}</span><b class="num">${brl.format(by[c])}</b></div><div class="bar"><i style="width:${p}%"></i></div><div class="row"><span></span><span class="lbl num">${p.toFixed(1).replace(".", ",")}%</span></div></div>`; }).join("");
+}
+function renderRel() {
+  if (view !== "rel") return;
+  $("rcat").innerHTML = '<option value="">Todas</option>' + [...new Set([...CATS.d, ...CATS.r, ...S.tx.map((x) => x.cat)])].map((c) => `<option>${esc(c)}</option>`).join("");
+  if (relCat) $("rcat").value = relCat;
+  const [a, b] = relRange(), tp = $("rtype").value, ct = $("rcat").value;
+  document.querySelectorAll(".rcus").forEach((e) => (e.hidden = $("rper").value !== "c"));
+  const inP = S.tx.filter((x) => x.d >= a && x.d <= b);
+  relRows = inP.filter((x) => (!tp || x.t === tp) && (!ct || x.cat === ct)).sort((p, q) => q.d.localeCompare(p.d));
+  const R = sum(relRows, "r"), D = sum(relRows, "d"), Sd = R - D;
+  const months = []; for (let k = a.slice(0, 7); k <= b.slice(0, 7); k = addM(k, 1)) months.push(k);
+  $("rlabel").textContent = fmtD(a) + " a " + fmtD(b) + (tp ? " · " + (tp === "d" ? "só despesas" : "só receitas") : "") + (ct ? " · " + ct : "");
+  $("kR").textContent = brl.format(R); $("kD").textContent = brl.format(D);
+  $("kS").textContent = brl.format(Sd); $("kS").className = "num " + (Sd < 0 ? "neg" : "pos");
+  $("kM").textContent = brl.format(months.length ? D / months.length : 0); $("kN").textContent = relRows.length;
+  $("rcD").innerHTML = catBars(relRows.filter((x) => x.t === "d"), D);
+  $("rcR").innerHTML = catBars(relRows.filter((x) => x.t === "r"), R);
+  let tr = 0, td = 0;
+  $("rmon").innerHTML = months.map((k) => { const l = relRows.filter((x) => x.d.slice(0, 7) === k), r = sum(l, "r"), d = sum(l, "d"); tr += r; td += d;
+    return `<tr><td>${esc(mName(k))}</td><td class="v num">${brl.format(r)}</td><td class="v num">${brl.format(d)}</td><td class="v num ${r - d < 0 ? "neg" : "pos"}">${brl.format(r - d)}</td></tr>`; }).join("")
+    + (months.length > 1 ? `<tr class="tot"><td><b>Total</b></td><td class="v num"><b>${brl.format(tr)}</b></td><td class="v num"><b>${brl.format(td)}</b></td><td class="v num ${tr - td < 0 ? "neg" : "pos"}"><b>${brl.format(tr - td)}</b></td></tr>` : "");
+  $("rlist").innerHTML = relRows.map((x) => `<tr><td class="num">${fmtD(x.d)}</td><td>${esc(x.desc)}</td><td>${esc(x.cat)}</td><td class="v num ${x.t}">${x.t === "d" ? "− " : "+ "}${brl.format(x.v)}</td></tr>`).join("");
+  $("rempty").hidden = relRows.length > 0;
+}
+let relCat = "";
+["rper", "rtype", "rfrom", "rto"].forEach((id) => $(id).addEventListener("change", renderRel));
+$("rcat").addEventListener("change", () => { relCat = $("rcat").value; renderRel(); });
+$("rprint").onclick = () => window.print();
+$("rcsv").onclick = async () => {
+  const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const txt = "data;tipo;descricao;categoria;valor\n" + [...relRows].reverse().map((x) => [x.d, x.t === "d" ? "despesa" : "receita", q(x.desc), q(x.cat), (x.t === "d" ? -x.v : x.v).toFixed(2).replace(".", ",")].join(";")).join("\n");
+  try { await navigator.clipboard.writeText(txt); toast("CSV do período copiado (" + relRows.length + " lançamentos)", null); } catch { toast("Não foi possível copiar", null); }
+};
+// Rótulos das colunas nas tabelas empilhadas do celular
+new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || ""; } }).observe(document.body, { childList: true, subtree: true });
+
 /* ---------- Tela ---------- */
 const sum = (list, t) => list.filter((x) => x.t === t).reduce((a, x) => a + x.v, 0);
 function render() {
+  renderRel();
   $("mlabel").textContent = mName(m);
   const mt = S.tx.filter((x) => x.d.slice(0, 7) === m);
   const r = sum(mt, "r"), d = sum(mt, "d"), s = r - d;
