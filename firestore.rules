@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.token.email.lower(); }
+    function ok() { return request.auth != null && request.auth.token.email_verified == true && exists(/databases/$(db)/documents/allowed/$(me())); }
+    function adm() { return ok() && get(/databases/$(db)/documents/allowed/$(me())).data.role == 'admin'; }
+    function dono(uid) { return ok() && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+
+    match /allowed/{e} {
+      allow get: if request.auth != null && (e == me() || adm());
+      allow list: if adm();
+      allow create, update: if adm() && e == e.lower() && e != me() && d().keys().hasOnly(['role']) && d().role in ['admin', 'user'];
+      allow delete: if adm() && e != me();
+    }
+    match /users/{uid} {
+      allow read: if dono(uid);
+      allow write: if dono(uid) && d().keys().hasOnly(['bud']) && d().bud is map;
+      match /tx/{id} {
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid) && d().keys().hasOnly(['t','desc','v','cat','d']) && d().t in ['r','d'] && d().v is number && d().v > 0 && d().desc is string && d().desc.size() <= 80 && d().cat is string && d().cat.size() <= 40 && d().d is string;
+      }
+    }
+  }
+}

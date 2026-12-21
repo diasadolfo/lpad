@@ -1,0 +1,40 @@
+name: Publicar no Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Verificar chave
+        if: env.SA == ''
+        run: echo "::warning::Segredo FIREBASE_SERVICE_ACCOUNT não configurado. Veja o README, seção 'Publicação automática'."
+
+      - uses: actions/checkout@v4
+        if: env.SA != ''
+
+      - uses: actions/setup-node@v4
+        if: env.SA != ''
+        with:
+          node-version: 20
+
+      - name: Publicar app e regras do banco
+        if: env.SA != ''
+        run: |
+          PROJECT=$(node -p "require('./.firebaserc').projects.default")
+          if [ "$PROJECT" = "SEU-PROJETO" ]; then echo "::warning::Preencha o ID do projeto em .firebaserc."; exit 0; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only hosting --project "$PROJECT" --non-interactive
+          npx --yes firebase-tools@13 deploy --only firestore:rules --project "$PROJECT" --non-interactive \
+            || echo "::warning::Regras do Firestore não publicadas: a conta de serviço precisa do papel 'Administrador do Firebase Rules'. Publique firestore.rules pelo Console (Firestore → Regras)."
+          rm -f "$RUNNER_TEMP/sa.json"
