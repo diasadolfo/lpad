@@ -40,7 +40,7 @@ firebase.json         configuração de hospedagem
 1. Abra **Configurações do projeto** (ícone de engrenagem) → **Seus apps** → ícone `</>`.
 2. Dê um nome ao app. Não precisa marcar o Hosting nesta etapa.
 3. Copie os valores de `firebaseConfig` para `public/firebase-config.js`.
-4. Em `.firebaserc`, troque `SEU-PROJETO` pelo ID do projeto.
+4. Em `.firebaserc`, troque `lapd-b03f3` pelo ID do projeto.
 
 ### 5. Autorize o primeiro administrador (você)
 No **Firestore Database**, crie manualmente:
@@ -61,13 +61,13 @@ firebase login
 firebase deploy
 ```
 
-O endereço do app aparece no final, por exemplo `https://SEU-PROJETO.web.app`. Esse domínio já vem liberado para o login com Google.
+O endereço do app aparece no final, por exemplo `https://lapd-b03f3.web.app`. Esse domínio já vem liberado para o login com Google.
 
 > Se for usar outro domínio, como o GitHub Pages, adicione-o em **Authentication → Configurações → Domínios autorizados**. Publique as regras pelo menos uma vez com `firebase deploy --only firestore:rules`.
 
 ## Publicação automática (GitHub Actions)
 
-A cada atualização da branch `main`, o GitHub publica o app e as regras do banco no Firebase. O endereço é https://SEU-PROJETO.web.app.
+A cada atualização da branch `main`, o GitHub publica o app e as regras do banco no Firebase. O endereço é https://lapd-b03f3.web.app.
 
 Para isso funcionar, configure a chave uma única vez:
 
@@ -89,7 +89,7 @@ Funciona com cupom fiscal e NFC-e, nota fiscal, recibo, comprovante de Pix, TED 
 
 1. No Console do Firebase, abra **AI Logic** (em Serviços de IA) → **Primeiros passos** e escolha **Gemini Developer API**.
 2. **App Check**, necessário porque o Firebase passou a exigi-lo para o AI Logic:
-   1. No Google Cloud Console, abra **Segurança → reCAPTCHA → Criar chave**, do tipo **Site**. Inclua os domínios `SEU-PROJETO.web.app` e `SEU-PROJETO.firebaseapp.com`.
+   1. No Google Cloud Console, abra **Segurança → reCAPTCHA → Criar chave**, do tipo **Site**. Inclua os domínios `lapd-b03f3.web.app` e `lapd-b03f3.firebaseapp.com`.
    2. No Firebase, abra **App Check → Apps → app da Web → reCAPTCHA Enterprise** e cole o **ID da chave**.
    3. Coloque o mesmo ID em `recaptchaSiteKey`, no arquivo `public/firebase-config.js`. Essa chave é pública e não é segredo.
 
