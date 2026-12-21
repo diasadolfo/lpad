@@ -15,7 +15,7 @@ service cloud.firestore {
     }
     match /users/{uid} {
       allow read: if dono(uid);
-      allow write: if dono(uid) && d().keys().hasOnly(['bud']) && d().bud is map;
+      allow write: if dono(uid) && d().keys().hasOnly(['bud', 'cats']) && (!('bud' in d()) || d().bud is map) && (!('cats' in d()) || d().cats is map);
       match /tx/{id} {
         allow read, delete: if dono(uid);
         allow create, update: if dono(uid) && d().keys().hasOnly(['t','desc','v','cat','d']) && d().t in ['r','d'] && d().v is number && d().v > 0 && d().desc is string && d().desc.size() <= 80 && d().cat is string && d().cat.size() <= 40 && d().d is string;

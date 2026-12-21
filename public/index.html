@@ -72,6 +72,7 @@
   <div>
     <h2>Despesas por categoria</h2>
     <div class="lbl" style="margin-bottom:6px">Toque em “orçamento” para definir um limite mensal.</div>
+    <button type="button" id="catsbtn" class="ocr" style="margin:4px 0 8px">Gerenciar categorias</button>
     <div id="cats"></div>
   </div>
   <div>
@@ -102,6 +103,15 @@
   <label style="display:grid;gap:6px">Orçamento mensal — <b id="dcat"></b><input id="dval" inputmode="decimal" placeholder="Sem limite"></label>
   <div class="fbtns"><button value="cancel" type="button" id="dcancel">Cancelar</button><button class="pri" value="ok">Salvar</button></div>
 </form></dialog>
+<dialog id="cdlg" aria-labelledby="ctit">
+  <h2 id="ctit" style="font-size:24px;margin-bottom:12px">Categorias</h2>
+  <div class="seg" role="group" aria-label="Tipo"><button type="button" id="cdD" aria-pressed="true">Despesas</button><button type="button" id="cdR" aria-pressed="false">Receitas</button></div>
+  <p class="lbl" style="margin:10px 0 4px">Toque no nome para renomear. Ao excluir, os lançamentos vão para “Outros”.</p>
+  <ul id="clist" class="clist"></ul>
+  <div class="cadd"><input id="cnew" maxlength="40" placeholder="Nova categoria" aria-label="Nova categoria"><button type="button" class="pri" id="cadd">Criar</button></div>
+  <p class="cerr" id="cerr" role="alert" hidden></p>
+  <div class="fbtns" style="justify-content:flex-end;margin-top:12px"><button type="button" id="cclose">Fechar</button></div>
+</dialog>
 <footer class="band"><div class="wrap" id="status"></div></footer>
 
 <script type="module" src="app.js"></script>

@@ -78,3 +78,11 @@ footer{color:var(--mute);font-size:13px;padding-top:0}
 .ocrmsg[data-k=err]{background:light-dark(#fbeceb,#2a1715);color:var(--neg)}
 .ocrmsg[data-k=busy]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--teal);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+#cdlg{max-width:440px;max-height:88vh;overflow:auto}
+.clist{list-style:none;margin:0;padding:0}
+.clist li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}
+.clist .cname{flex:1}.clist span.cname{padding:0 12px}.clist .lbl{font-size:13px;white-space:nowrap}
+.clist .cdel{min-height:40px;font-size:14px;padding:0 10px}
+.cadd{display:flex;gap:8px;margin-top:12px}.cadd input{flex:1}
+.cerr{color:var(--neg);margin:8px 0 0;font-size:14px}

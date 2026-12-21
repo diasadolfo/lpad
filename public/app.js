@@ -1,7 +1,7 @@
 const FB = "https://www.gstatic.com/firebasejs/13.4.0/";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 import { firebaseConfig, recaptchaSiteKey } from "./firebase-config.js";
 
@@ -16,10 +16,12 @@ const fs = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
-const CATS = {
+const DEFAULT_CATS = {
   d: ["Moradia", "Alimentação", "Transporte", "Saúde", "Lazer", "Educação", "Contas", "Compras", "Outros"],
   r: ["Salário", "Freelance", "Investimentos", "Outros"],
 };
+const FIXA = "Outros"; // categoria de reserva: não pode ser renomeada nem excluída
+let CATS = structuredClone(DEFAULT_CATS);
 const $ = (id) => document.getElementById(id);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -74,7 +76,15 @@ function startData() {
     S.tx = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     render(); status("Sincronizado · " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
   }, () => status("Sem conexão com o banco de dados. Verifique a internet.")));
-  unsub.push(onSnapshot(doc(fs, "users", uid), (d) => { S.bud = (d.exists() && d.data().bud) || {}; render(); }));
+  unsub.push(onSnapshot(doc(fs, "users", uid), (d) => {
+    const data = d.exists() ? d.data() : {};
+    S.bud = data.bud || {};
+    const c = data.cats;
+    const okList = (a) => Array.isArray(a) && a.every((x) => typeof x === "string");
+    CATS = c && okList(c.d) && okList(c.r) ? { d: [...c.d], r: [...c.r] } : structuredClone(DEFAULT_CATS);
+    for (const t of ["d", "r"]) { CATS[t] = CATS[t].filter((x) => x !== FIXA); CATS[t].push(FIXA); }
+    aiModel = null; setType(type); render(); if ($("cdlg").open) renderCatList();
+  }));
 }
 const status = (t) => { $("status").textContent = t; };
 async function putTx(it) { const { id, ...data } = it; try { await setDoc(doc(fs, "users", uid, "tx", id), data); } catch { status("Não foi possível salvar. Verifique a conexão."); } }
@@ -186,6 +196,74 @@ $("ocrfile").addEventListener("change", async (e) => {
   } finally { $("ocrbtn").disabled = false; }
 });
 
+/* ---------- Categorias (cada usuário tem a sua lista) ---------- */
+let ctype = "d";
+const putCats = () => setDoc(doc(fs, "users", uid), { cats: CATS }, { merge: true });
+function renderCatList() {
+  $("cdD").setAttribute("aria-pressed", ctype === "d"); $("cdR").setAttribute("aria-pressed", ctype === "r");
+  const used = {}; S.tx.forEach((x) => { if (x.t === ctype) used[x.cat] = (used[x.cat] || 0) + 1; });
+  $("clist").innerHTML = CATS[ctype].map((c, i) => c === FIXA
+    ? `<li><span class="cname">${esc(c)}</span><span class="lbl">${used[c] || 0} lanç. · fixa</span></li>`
+    : `<li><input class="cname" data-i="${i}" value="${esc(c)}" maxlength="40" aria-label="Nome da categoria"><span class="lbl">${used[c] || 0} lanç.</span><button type="button" class="cdel" data-i="${i}">Excluir</button></li>`).join("");
+}
+function catErr(m) { $("cerr").textContent = m; $("cerr").hidden = !m; }
+function validName(n, skip) {
+  n = n.trim().replace(/\s+/g, " ");
+  if (!n) return catErr("Digite um nome."), null;
+  if (n.length > 40) return catErr("Use até 40 caracteres."), null;
+  if (CATS[ctype].some((c, i) => i !== skip && c.toLowerCase() === n.toLowerCase())) return catErr("Já existe uma categoria com esse nome."), null;
+  catErr(""); return n;
+}
+async function moveTx(from, to) {
+  // Atualiza os lançamentos da categoria (em lotes de até 400).
+  const list = S.tx.filter((x) => x.t === ctype && x.cat === from);
+  for (let k = 0; k < list.length; k += 400) {
+    const b = writeBatch(fs);
+    list.slice(k, k + 400).forEach((x) => b.update(doc(fs, "users", uid, "tx", x.id), { cat: to }));
+    await b.commit();
+  }
+  return list.length;
+}
+$("catsbtn").onclick = () => { ctype = type; catErr(""); $("cnew").value = ""; renderCatList(); $("cdlg").showModal(); };
+$("cclose").onclick = () => $("cdlg").close();
+$("cdD").onclick = () => { ctype = "d"; catErr(""); renderCatList(); };
+$("cdR").onclick = () => { ctype = "r"; catErr(""); renderCatList(); };
+$("cadd").onclick = async () => {
+  const n = validName($("cnew").value, -1); if (!n) return;
+  CATS[ctype].splice(CATS[ctype].length - 1, 0, n); // entra antes de "Outros"
+  $("cnew").value = ""; renderCatList(); setType(type);
+  try { await putCats(); toast("Categoria “" + n + "” criada", null); } catch { catErr("Não foi possível salvar. Verifique a conexão."); }
+};
+$("cnew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("cadd").click(); } });
+$("clist").addEventListener("change", async (e) => {
+  const inp = e.target.closest("input.cname"); if (!inp) return;
+  const i = +inp.dataset.i, old = CATS[ctype][i], n = validName(inp.value, i);
+  if (!n) { inp.value = old; return; }
+  if (n === old) return;
+  CATS[ctype][i] = n;
+  if (ctype === "d" && S.bud[old] != null) { S.bud[n] = S.bud[old]; delete S.bud[old]; }
+  try {
+    await setDoc(doc(fs, "users", uid), { cats: CATS, bud: S.bud }, { merge: true });
+    const k = await moveTx(old, n);
+    toast("Renomeada para “" + n + "”" + (k ? " · " + k + " lançamento(s) atualizado(s)" : ""), null);
+  } catch { catErr("Não foi possível renomear. Verifique a conexão."); }
+  setType(type); renderCatList();
+});
+$("clist").addEventListener("click", async (e) => {
+  const b = e.target.closest("button.cdel"); if (!b) return;
+  const i = +b.dataset.i, c = CATS[ctype][i];
+  const n = S.tx.filter((x) => x.t === ctype && x.cat === c).length;
+  if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = n ? "Confirmar (" + n + " → " + FIXA + ")" : "Confirmar"; return; }
+  CATS[ctype].splice(i, 1);
+  if (ctype === "d") delete S.bud[c];
+  try {
+    await setDoc(doc(fs, "users", uid), { cats: CATS, bud: S.bud }, { merge: true });
+    const k = await moveTx(c, FIXA);
+    toast("“" + c + "” excluída" + (k ? " · " + k + " lançamento(s) foram para " + FIXA : ""), null);
+  } catch { catErr("Não foi possível excluir. Verifique a conexão."); }
+  setType(type); renderCatList();
+});
+
 /* ---------- Tela ---------- */
 const sum = (list, t) => list.filter((x) => x.t === t).reduce((a, x) => a + x.v, 0);
 function render() {
@@ -201,7 +279,7 @@ function render() {
   drawChart();
 
   const byC = {}; mt.filter((x) => x.t === "d").forEach((x) => (byC[x.cat] = (byC[x.cat] || 0) + x.v));
-  const cs = CATS.d.filter((c) => byC[c] || S.bud[c]).sort((a, b) => (byC[b] || 0) - (byC[a] || 0));
+  const cs = [...CATS.d, ...Object.keys(byC).filter((c) => !CATS.d.includes(c))].filter((c) => byC[c] || S.bud[c]).sort((a, b) => (byC[b] || 0) - (byC[a] || 0));
   $("cats").innerHTML = cs.length ? cs.map((c) => {
     const v = byC[c] || 0, b = S.bud[c], p = b ? Math.min(100, (v / b) * 100) : d ? (v / d) * 100 : 0, over = b && v > b;
     return `<div class="cat"><div class="row"><span>${esc(c)}</span><b class="num">${brl.format(v)}</b></div><div class="bar"><i class="${over ? "over" : ""}" style="width:${p}%"></i></div><div class="row"><button class="orc" data-c="${esc(c)}">${b ? (over ? "Estourou " : "") + "orçamento " + brl.format(b) : "orçamento"}</button><span class="lbl num">${b ? Math.round((v / b) * 100) + "% do limite" : d ? Math.round((v / d) * 100) + "% das despesas" : ""}</span></div></div>`;
@@ -268,7 +346,7 @@ $("list").addEventListener("click", (e) => {
   if (b.dataset.x) { const x = S.tx.find((t) => t.id === b.dataset.x); if (!x) return; delTx(x.id); toast("“" + x.desc + "” excluído", x); }
   if (b.dataset.e) {
     const x = S.tx.find((t) => t.id === b.dataset.e); if (!x) return;
-    editing = x.id; setType(x.t); $("fdesc").value = x.desc; $("fval").value = String(x.v).replace(".", ","); $("fcat").value = x.cat; $("fdata").value = x.d;
+    editing = x.id; setType(x.t); $("fdesc").value = x.desc; $("fval").value = String(x.v).replace(".", ","); if (!CATS[x.t].includes(x.cat)) $("fcat").insertAdjacentHTML("beforeend", `<option>${esc(x.cat)}</option>`); $("fcat").value = x.cat; $("fdata").value = x.d;
     $("ftitle").textContent = "Editar lançamento"; $("fsub").textContent = "Salvar"; $("fcancel").hidden = false;
     $("f").scrollIntoView({ behavior: "smooth", block: "center" }); $("fdesc").focus({ preventScroll: true });
   }
