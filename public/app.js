@@ -351,7 +351,6 @@ function render() {
   const pm = S.tx.filter((x) => x.d.slice(0, 7) === addM(m, -1)); const ps = sum(pm, "r") - sum(pm, "d") - sum(pm, "i");
   $("delta").textContent = pm.length ? (s >= ps ? "▲ " : "▼ ") + brl.format(Math.abs(s - ps)) + " em relação a " + mName(addM(m, -1), 1) : "";
   $("rec").textContent = brl.format(r); $("des").textContent = brl.format(d); $("imp").textContent = brl.format(im);
-  $("taxa").textContent = r ? Math.round((s / r) * 100) + "%" : "—";
   const upTo = S.tx.filter((x) => x.d.slice(0, 7) <= m); $("acum").textContent = brl.format(sum(upTo, "r") - sum(upTo, "d") - sum(upTo, "i"));
   drawChart();
 
